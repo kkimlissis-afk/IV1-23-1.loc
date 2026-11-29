@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/IV1-23-1.loc/">
+    <title>Авторизация (Basic Auth)</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center vh-100">
+
+<div class="card border-0 shadow-sm rounded-4 p-4" style="width: 100%; max-width: 420px;">
+    <h4 class="card-title text-center mb-4 fw-bold">Вход в систему</h4>
+
+    <button id="showLoginBtn" class="btn btn-primary btn-lg rounded-3 w-100">Войти</button>
+
+    <div id="userBlock" class="d-none text-center">
+        <p class="mb-4 fs-5">Вы вошли как: <strong id="userNameText"></strong></p>
+        <div class="d-grid gap-2">
+            <a id="goToArticlesBtn" href="index.html" class="btn btn-success btn-lg rounded-3">Перейти к статьям</a>
+            <button id="logoutBtn" class="btn btn-outline-danger rounded-3">Выход</button>
+        </div>
+    </div>
+
+    <form id="loginForm" class="d-none mt-2">
+        <div class="mb-3">
+            <label for="loginInput" class="form-label">Логин</label>
+            <input type="text" id="loginInput" name="nickname" class="form-control form-control-lg rounded-3" required>
+        </div>
+        <div class="mb-3">
+            <label for="passwordInput" class="form-label">Пароль</label>
+            <input type="password" id="passwordInput" name="password" class="form-control form-control-lg rounded-3" required>
+        </div>
+        <div id="loginError" class="alert alert-danger py-2 d-none" role="alert"></div>
+        <button type="submit" class="btn btn-primary btn-lg rounded-3 w-100">Отправить</button>
+    </form>
+</div>
+
+<script>
+    // Укажите здесь точное имя вашего файла со статьями (например, 'index.html' или 'index.php')
+    const ARTICLES_PAGE_URL = 'index.html';
+
+    const showLoginBtn = document.getElementById('showLoginBtn');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const userBlock = document.getElementById('userBlock');
+    const userNameText = document.getElementById('userNameText');
+    const logoutBtn = document.getElementById('logoutBtn');
+    document.getElementById('goToArticlesBtn').href = ARTICLES_PAGE_URL;
+
+    function checkSavedAuth() {
+        const savedUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+        if (savedUser) {
+            showLoginBtn.classList.add('d-none');
+            loginForm.classList.add('d-none');
+            userBlock.classList.remove('d-none');
+            userNameText.textContent = savedUser.name;
+        } else {
+            showLoginBtn.classList.remove('d-none');
+            userBlock.classList.add('d-none');
+        }
+    }
+
+    showLoginBtn.addEventListener('click', () => {
+        showLoginBtn.classList.add('d-none');
+        loginForm.classList.remove('d-none');
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.classList.add('d-none');
+
+        const loginVal = document.getElementById('loginInput').value;
+        const passVal = document.getElementById('passwordInput').value;
+        const formData = new FormData(loginForm);
+
+        try {
+            const response = await fetch('api/user/login', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+
+            if (response.ok && data.user && data.user !== 'No authenticated') {
+                const basicToken = 'Basic ' + btoa(unescape(encodeURIComponent(`${loginVal}:${passVal}`)));
+                localStorage.setItem('authHeader', basicToken);
+                localStorage.setItem('currentUser', JSON.stringify({ name: data.user, id: data.id }));
+
+                window.location.href = ARTICLES_PAGE_URL;
+            } else {
+                loginError.textContent = data.error || 'Неверный логин или пароль';
+                loginError.classList.remove('d-none');
+            }
+        } catch (err) {
+            loginError.textContent = 'Ошибка соединения с сервером';
+            loginError.classList.remove('d-none');
+        }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('authHeader');
+        localStorage.removeItem('currentUser');
+        checkSavedAuth();
+    });
+
+    checkSavedAuth();
+</script>
+</body>
+</html>
